@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="et">
 <head>
   <meta charset="UTF-8" />
   <meta name="robots" content="noindex" />
@@ -10,9 +10,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Покупки" />
+  <meta name="apple-mobile-web-app-title" content="Ostud" />
   <meta name="theme-color" content="#f4f5f7" />
-  <title>Список покупок</title>
+  <title>Ostunimekiri</title>
   <!-- Иконка встроена прямо сюда, а не отдельным файлом: страница ходит
        по рукам одним файлом (через мессенджер, с флешки, из папки), и
        ссылка на соседний icon-waze.svg рядом с ней не оказывалась —
@@ -65,7 +65,8 @@
     }
     .item-row .qty:disabled { background: #f4f5f7; color: #aaa; }
     .item-row .unit {
-      width: 4.2rem; padding: 0.35rem 0.2rem; border: 1px solid #ccc; border-radius: 5px;
+      /* шире прежнего: «pakk» и «kast» длиннее, чем «tk» */
+      width: 5.4rem; padding: 0.35rem 0.2rem; border: 1px solid #ccc; border-radius: 5px;
       font-size: 0.95rem; font-family: inherit; background: #fff; color: inherit; flex: 0 0 auto;
     }
     .item-row .unit:disabled { background: #f4f5f7; color: #aaa; }
@@ -104,7 +105,7 @@
 </head>
 <body>
   <div class="wrap">
-    <h1>Список покупок</h1>
+    <h1>Ostunimekiri</h1>
     <p class="sub-line print-only" id="print-header"></p>
 
     <div class="card no-print">
@@ -113,21 +114,21 @@
            к списку покупок незачем. -->
       <div class="meta-grid">
         <div>
-          <label for="f-date">Дата</label>
+          <label for="f-date">Kuupäev</label>
           <input type="date" id="f-date">
         </div>
         <div>
-          <label for="f-floor">Этаж</label>
+          <label for="f-floor">Korrus</label>
           <select id="f-floor">
-            <option value="1">1 этаж</option>
-            <option value="2">2 этаж</option>
+            <option value="1">1. korrus</option>
+            <option value="2">2. korrus</option>
           </select>
         </div>
       </div>
       <div class="actions-row">
-        <button class="btn-primary" id="btn-share">Поделиться</button>
-        <button class="btn-primary" id="btn-print">Скачать PDF</button>
-        <button class="btn-secondary" id="btn-clear">Очистить всё</button>
+        <button class="btn-primary" id="btn-share">Jaga</button>
+        <button class="btn-primary" id="btn-print">Salvesta PDF</button>
+        <button class="btn-secondary" id="btn-clear">Tühjenda kõik</button>
       </div>
     </div>
 
@@ -135,17 +136,27 @@
   </div>
 
   <script>
+    // Названия марок оставлены как есть — их в магазине ищут по этикетке,
+    // а не по переводу: Gefilus, Oatly, Skyr, Paulig, Eila.
     const CATEGORIES = [
-      { name: 'Молочка', items: ['Piim', 'Кефир Tere', 'Gefilus', 'Metsamarja', 'Koduaia', 'Oddly good', 'Skir'] },
-      { name: 'Напитки', items: ['Eila', 'Bio mandel', 'Bio coconut', 'Oatly', 'Jook'] },
-      { name: 'Фрукты и овощи', items: ['Бананы', 'Зелёные яблоки', 'Красные яблоки', 'Груши', 'Нектарины', 'Лимоны', 'Имбирь'] },
-      { name: 'Бакалея и специи', items: ['Рисовые галеты', 'Хумус', 'Сахар', 'Сахарозаменитель', 'Коричневый сахар', 'Перец', 'Соль', 'Мёд', 'Корица'] },
-      { name: 'Каши и мюсли', items: ['Обычная овсянка', 'Овсянка с ягодами', 'Кукурузные хлопья', 'Шоколадная гранола', 'Ореховая гранола'] },
-      { name: 'Семена', items: ['Тыквенные семечки', 'Льняные семечки'] },
-      { name: 'Соки и кофе', items: ['Яблочный сок', 'Апельсиновый сок', 'Мультисочный', 'Paulig Favorit', 'Paulig Special Dark'] },
+      { name: 'Piimatooted', items: ['Piim', 'Tere keefir', 'Gefilus', 'Metsamarja', 'Koduaia', 'Oddly Good', 'Skyr'] },
+      { name: 'Joogid', items: ['Eila', 'Bio mandlijook', 'Bio kookosjook', 'Oatly', 'Jook'] },
+      { name: 'Puu- ja köögiviljad', items: ['Banaanid', 'Rohelised õunad', 'Punased õunad', 'Pirnid', 'Nektariinid', 'Sidrunid', 'Ingver'] },
+      { name: 'Kuivained ja maitseained', items: ['Riisikakud', 'Humus', 'Suhkur', 'Suhkruasendaja', 'Pruun suhkur', 'Pipar', 'Sool', 'Mesi', 'Kaneel'] },
+      { name: 'Pudrud ja müsli', items: ['Tavalised kaerahelbed', 'Kaerahelbed marjadega', 'Maisihelbed', 'Šokolaadigranola', 'Pähkligranola'] },
+      { name: 'Seemned', items: ['Kõrvitsaseemned', 'Linaseemned'] },
+      { name: 'Mahlad ja kohv', items: ['Õunamahl', 'Apelsinimahl', 'Multimahl', 'Paulig Favorit', 'Paulig Special Dark'] },
     ];
 
     const STORAGE_KEY = 'waze-shopping-list';
+
+    // Единицы измерения: pakk — упаковка, tk — штука, kg — килограмм,
+    // kast — ящик. Дробное количество имеет смысл только у килограммов,
+    // остальное считается целыми.
+    const UNITS = ['pakk', 'tk', 'kg', 'kast'];
+    const DEFAULT_UNIT = 'tk';
+    function unitOf(st) { return UNITS.includes(st && st.unit) ? st.unit : DEFAULT_UNIT; }
+    function stepFor(unit) { return unit === 'kg' ? '0.1' : '1'; }
 
     function esc(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,17 +184,15 @@
         html += '<div class="card"><h2>' + esc(cat.name) + '</h2>';
         cat.items.forEach((item, ii) => {
           const key = keyFor(ci, ii);
-          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
-          const unit = st.unit || 'tk';
-          // шаг у килограммов дробный: 0,5 кг яблок — обычное дело
-          const step = unit === 'kg' ? '0.1' : '1';
+          const st = selection[key] || { checked: false, qty: 1, unit: DEFAULT_UNIT };
+          const unit = unitOf(st);
+          const step = stepFor(unit);
           html += '<div class="item-row' + (st.checked ? ' is-checked' : '') + '" data-key="' + key + '">'
             + '<input type="checkbox" id="chk-' + key + '"' + (st.checked ? ' checked' : '') + '>'
             + '<label class="item-name" for="chk-' + key + '">' + esc(item) + '</label>'
             + '<input type="number" class="qty" min="0" step="' + step + '" value="' + esc(st.qty) + '"' + (st.checked ? '' : ' disabled') + '>'
             + '<select class="unit"' + (st.checked ? '' : ' disabled') + '>'
-            +   '<option value="tk"' + (unit === 'tk' ? ' selected' : '') + '>тк</option>'
-            +   '<option value="kg"' + (unit === 'kg' ? ' selected' : '') + '>кг</option>'
+            +   UNITS.map(u => '<option value="' + u + '"' + (unit === u ? ' selected' : '') + '>' + u + '</option>').join('')
             + '</select>'
             + '</div>';
         });
@@ -197,7 +206,7 @@
         const qty = row.querySelector('.qty');
         const unitSel = row.querySelector('.unit');
         chk.addEventListener('change', () => {
-          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
+          const st = selection[key] || { checked: false, qty: 1, unit: DEFAULT_UNIT };
           st.checked = chk.checked;
           selection[key] = st;
           qty.disabled = !chk.checked;
@@ -206,27 +215,21 @@
           saveSelection(selection);
         });
         unitSel.addEventListener('change', () => {
-          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
+          const st = selection[key] || { checked: false, qty: 1, unit: DEFAULT_UNIT };
           st.unit = unitSel.value;
-          // килограммы можно набирать дробно, штуки — нет
-          qty.step = st.unit === 'kg' ? '0.1' : '1';
+          // килограммы можно набирать дробно, остальное — нет
+          qty.step = stepFor(st.unit);
           selection[key] = st;
           saveSelection(selection);
         });
         qty.addEventListener('input', () => {
-          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
+          const st = selection[key] || { checked: false, qty: 1, unit: DEFAULT_UNIT };
           st.qty = qty.value || 1;
           selection[key] = st;
           saveSelection(selection);
         });
       });
     }
-
-    // Единица измерения на печати и в тексте: «тк» — штуки, «кг» —
-    // килограммы. В памяти храним латиницей, чтобы старые сохранённые
-    // списки без единицы просто считались штуками.
-    const UNIT_LABEL = { tk: 'тк', kg: 'кг' };
-    function unitLabel(u) { return UNIT_LABEL[u] || UNIT_LABEL.tk; }
 
     const dateInput = document.getElementById('f-date');
     const floorInput = document.getElementById('f-floor');
@@ -235,9 +238,9 @@
     function headerText() {
       const dateVal = dateInput.value;
       const formatted = dateVal
-        ? new Date(dateVal + 'T00:00:00').toLocaleDateString('ru-RU')
+        ? new Date(dateVal + 'T00:00:00').toLocaleDateString("et-EE")
         : '';
-      return 'Дата: ' + formatted + ' · ' + floorInput.value + ' этаж';
+      return "Kuupäev: " + formatted + " · " + floorInput.value + ". korrus";
     }
 
     function updatePrintHeader() {
@@ -258,12 +261,12 @@
     updatePrintHeader();
 
     function buildShareText() {
-      let text = 'Список покупок · ' + headerText().replace('Дата: ', '') + '\n';
+      let text = 'Ostunimekiri · ' + headerText().replace('Kuupäev: ', '') + '\n';
       CATEGORIES.forEach((cat, ci) => {
         const lines = [];
         cat.items.forEach((item, ii) => {
           const st = selection[keyFor(ci, ii)];
-          if (st && st.checked) lines.push('- ' + item + ' ' + (st.qty || 1) + ' ' + unitLabel(st.unit));
+          if (st && st.checked) lines.push('- ' + item + ' ' + (st.qty || 1) + ' ' + unitOf(st));
         });
         if (lines.length) text += '\n' + cat.name + ':\n' + lines.join('\n') + '\n';
       });
@@ -278,14 +281,14 @@
       } else if (navigator.clipboard) {
         try {
           await navigator.clipboard.writeText(text);
-          alert('Список скопирован в буфер обмена — вставьте его в сообщение.');
+          alert("Nimekiri on kopeeritud lõikelauale — kleebi see sõnumisse.");
         } catch (e) { alert(text); }
       } else {
         alert(text);
       }
     });
     document.getElementById('btn-clear').addEventListener('click', () => {
-      if (!confirm('Очистить весь список?')) return;
+      if (!confirm("Tühjendada kogu nimekiri?")) return;
       selection = {};
       saveSelection(selection);
       render();
