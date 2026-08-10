@@ -38,9 +38,11 @@
       gap: 0.6rem;
     }
     .meta-grid label { display: block; font-size: 0.8rem; color: #555; margin-bottom: 0.2rem; }
-    .meta-grid input {
+    /* 16px не для красоты: при меньшем размере Safari на айфоне зумит
+       страницу, как только встаёшь в поле */
+    .meta-grid input, .meta-grid select {
       width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 5px;
-      font-size: 16px; font-family: inherit;
+      font-size: 16px; font-family: inherit; background: #fff; color: inherit;
     }
     .actions-row { margin-top: 0.9rem; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
     button {
@@ -62,6 +64,11 @@
       font-size: 0.95rem; text-align: center;
     }
     .item-row .qty:disabled { background: #f4f5f7; color: #aaa; }
+    .item-row .unit {
+      width: 4.2rem; padding: 0.35rem 0.2rem; border: 1px solid #ccc; border-radius: 5px;
+      font-size: 0.95rem; font-family: inherit; background: #fff; color: inherit; flex: 0 0 auto;
+    }
+    .item-row .unit:disabled { background: #f4f5f7; color: #aaa; }
     .item-row.is-checked label.item-name { font-weight: 600; }
 
     @media (max-width: 640px) {
@@ -82,6 +89,12 @@
       .item-row:not(.is-checked) { display: none; }
       .item-row input[type="checkbox"] { display: none; }
       .item-row .qty { border: none; background: none; text-align: right; width: auto; font-weight: 600; }
+      /* select на бумаге со своей рамкой и стрелкой выглядит как поле
+         ввода — превращаем в обычный текст рядом с количеством */
+      .item-row .unit {
+        border: none; background: none; width: auto; font-weight: 600;
+        -webkit-appearance: none; appearance: none; padding: 0;
+      }
       .card { border: none; padding: 0; margin-bottom: 0.9rem; }
       .card h2 { border-bottom: 1px solid #ccc; padding-bottom: 0.2rem; }
       .wrap { max-width: none; }
@@ -102,6 +115,13 @@
         <div>
           <label for="f-date">Дата</label>
           <input type="date" id="f-date">
+        </div>
+        <div>
+          <label for="f-floor">Этаж</label>
+          <select id="f-floor">
+            <option value="1">1 этаж</option>
+            <option value="2">2 этаж</option>
+          </select>
         </div>
       </div>
       <div class="actions-row">
@@ -153,11 +173,18 @@
         html += '<div class="card"><h2>' + esc(cat.name) + '</h2>';
         cat.items.forEach((item, ii) => {
           const key = keyFor(ci, ii);
-          const st = selection[key] || { checked: false, qty: 1 };
+          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
+          const unit = st.unit || 'tk';
+          // шаг у килограммов дробный: 0,5 кг яблок — обычное дело
+          const step = unit === 'kg' ? '0.1' : '1';
           html += '<div class="item-row' + (st.checked ? ' is-checked' : '') + '" data-key="' + key + '">'
             + '<input type="checkbox" id="chk-' + key + '"' + (st.checked ? ' checked' : '') + '>'
             + '<label class="item-name" for="chk-' + key + '">' + esc(item) + '</label>'
-            + '<input type="number" class="qty" min="1" step="1" value="' + esc(st.qty) + '"' + (st.checked ? '' : ' disabled') + '>'
+            + '<input type="number" class="qty" min="0" step="' + step + '" value="' + esc(st.qty) + '"' + (st.checked ? '' : ' disabled') + '>'
+            + '<select class="unit"' + (st.checked ? '' : ' disabled') + '>'
+            +   '<option value="tk"' + (unit === 'tk' ? ' selected' : '') + '>тк</option>'
+            +   '<option value="kg"' + (unit === 'kg' ? ' selected' : '') + '>кг</option>'
+            + '</select>'
             + '</div>';
         });
         html += '</div>';
@@ -168,16 +195,26 @@
         const key = row.dataset.key;
         const chk = row.querySelector('input[type="checkbox"]');
         const qty = row.querySelector('.qty');
+        const unitSel = row.querySelector('.unit');
         chk.addEventListener('change', () => {
-          const st = selection[key] || { checked: false, qty: 1 };
+          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
           st.checked = chk.checked;
           selection[key] = st;
           qty.disabled = !chk.checked;
+          unitSel.disabled = !chk.checked;
           row.classList.toggle('is-checked', chk.checked);
           saveSelection(selection);
         });
+        unitSel.addEventListener('change', () => {
+          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
+          st.unit = unitSel.value;
+          // килограммы можно набирать дробно, штуки — нет
+          qty.step = st.unit === 'kg' ? '0.1' : '1';
+          selection[key] = st;
+          saveSelection(selection);
+        });
         qty.addEventListener('input', () => {
-          const st = selection[key] || { checked: false, qty: 1 };
+          const st = selection[key] || { checked: false, qty: 1, unit: 'tk' };
           st.qty = qty.value || 1;
           selection[key] = st;
           saveSelection(selection);
@@ -185,31 +222,48 @@
       });
     }
 
-    function updatePrintHeader() {
-      const dateVal = document.getElementById('f-date').value;
-      const formatted = dateVal
-        ? new Date(dateVal + 'T00:00:00').toLocaleDateString('ru-RU')
-        : '';
-      document.getElementById('print-header').textContent =
-        'Дата: ' + formatted;
-    }
+    // Единица измерения на печати и в тексте: «тк» — штуки, «кг» —
+    // килограммы. В памяти храним латиницей, чтобы старые сохранённые
+    // списки без единицы просто считались штуками.
+    const UNIT_LABEL = { tk: 'тк', kg: 'кг' };
+    function unitLabel(u) { return UNIT_LABEL[u] || UNIT_LABEL.tk; }
 
     const dateInput = document.getElementById('f-date');
-    dateInput.value = new Date().toISOString().slice(0, 10);
-    dateInput.addEventListener('change', updatePrintHeader);
-    updatePrintHeader();
+    const floorInput = document.getElementById('f-floor');
+    const FLOOR_KEY = 'waze-shopping-floor';
 
-    function buildShareText() {
+    function headerText() {
       const dateVal = dateInput.value;
       const formatted = dateVal
         ? new Date(dateVal + 'T00:00:00').toLocaleDateString('ru-RU')
         : '';
-      let text = 'Список покупок · ' + formatted + '\n';
+      return 'Дата: ' + formatted + ' · ' + floorInput.value + ' этаж';
+    }
+
+    function updatePrintHeader() {
+      document.getElementById('print-header').textContent = headerText();
+    }
+
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    // этаж запоминается: он меняется редко, каждый раз выбирать незачем
+    try {
+      const savedFloor = localStorage.getItem(FLOOR_KEY);
+      if (savedFloor) floorInput.value = savedFloor;
+    } catch (e) {}
+    dateInput.addEventListener('change', updatePrintHeader);
+    floorInput.addEventListener('change', () => {
+      try { localStorage.setItem(FLOOR_KEY, floorInput.value); } catch (e) {}
+      updatePrintHeader();
+    });
+    updatePrintHeader();
+
+    function buildShareText() {
+      let text = 'Список покупок · ' + headerText().replace('Дата: ', '') + '\n';
       CATEGORIES.forEach((cat, ci) => {
         const lines = [];
         cat.items.forEach((item, ii) => {
           const st = selection[keyFor(ci, ii)];
-          if (st && st.checked) lines.push('- ' + item + ' x' + (st.qty || 1));
+          if (st && st.checked) lines.push('- ' + item + ' ' + (st.qty || 1) + ' ' + unitLabel(st.unit));
         });
         if (lines.length) text += '\n' + cat.name + ':\n' + lines.join('\n') + '\n';
       });
