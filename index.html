@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="robots" content="noindex" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <!-- Чтобы с айфона страницу можно было добавить на домашний экран и она
+       открывалась как приложение: без адресной строки и с нормальным
+       цветом статус-бара. -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Покупки" />
+  <meta name="theme-color" content="#f4f5f7" />
+  <title>Список покупок</title>
+  <!-- Иконка встроена прямо сюда, а не отдельным файлом: страница ходит
+       по рукам одним файлом (через мессенджер, с флешки, из папки), и
+       ссылка на соседний icon-waze.svg рядом с ней не оказывалась —
+       браузер получал 404 и рисовал пустой лист. -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232563eb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='20' r='1.6'/><circle cx='17' cy='20' r='1.6'/><path d='M2 3h3l2.4 11.2a2 2 0 0 0 2 1.6h7.3a2 2 0 0 0 2-1.55L21 7H6'/></svg>" />
+  <style>
+    :root { color-scheme: light; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0; padding: calc(1.5rem + env(safe-area-inset-top)) calc(1.5rem + env(safe-area-inset-right)) calc(1.5rem + env(safe-area-inset-bottom)) calc(1.5rem + env(safe-area-inset-left)); background: #f4f5f7; color: #1c2024;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+    .sub-line { color: #555; margin: 0 0 1.25rem; font-size: 0.95rem; }
+    .card {
+      background: #fff; border: 1px solid #e2e4e8; border-radius: 8px;
+      padding: 1rem 1.25rem; margin-bottom: 1.25rem;
+    }
+    .card h2 { font-size: 1rem; margin: 0 0 0.6rem; }
+    .meta-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.6rem;
+    }
+    .meta-grid label { display: block; font-size: 0.8rem; color: #555; margin-bottom: 0.2rem; }
+    .meta-grid input {
+      width: 100%; padding: 0.5rem; border: 1px solid #ccc; border-radius: 5px;
+      font-size: 16px; font-family: inherit;
+    }
+    .actions-row { margin-top: 0.9rem; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border: none; border-radius: 6px; padding: 0.65rem 1.1rem;
+      font-size: 0.95rem; font-weight: 600; min-height: 2.6rem;
+    }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-secondary { background: #eef0f3; color: #1c2024; }
+
+    .item-row {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.4rem 0; border-bottom: 1px solid #f0f1f3;
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-row input[type="checkbox"] { width: 1.2rem; height: 1.2rem; flex: 0 0 auto; }
+    .item-row label.item-name { flex: 1 1 auto; font-size: 0.95rem; }
+    .item-row .qty {
+      width: 4.5rem; padding: 0.35rem; border: 1px solid #ccc; border-radius: 5px;
+      font-size: 0.95rem; text-align: center;
+    }
+    .item-row .qty:disabled { background: #f4f5f7; color: #aaa; }
+    .item-row.is-checked label.item-name { font-weight: 600; }
+
+    @media (max-width: 640px) {
+      body { padding: calc(0.75rem + env(safe-area-inset-top)) calc(0.75rem + env(safe-area-inset-right)) calc(0.75rem + env(safe-area-inset-bottom)) calc(0.75rem + env(safe-area-inset-left)); }
+      .card { padding: 0.85rem 0.85rem; margin-bottom: 0.85rem; border-radius: 10px; }
+      h1 { font-size: 1.25rem; }
+      .meta-grid { grid-template-columns: 1fr; }
+      .actions-row { flex-direction: column; align-items: stretch; }
+      .actions-row button { width: 100%; }
+    }
+
+    /* Печать: показываем только отмеченные товары, без чекбоксов/полей ввода */
+    .print-only { display: none; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none !important; }
+      .print-only { display: block; }
+      .item-row:not(.is-checked) { display: none; }
+      .item-row input[type="checkbox"] { display: none; }
+      .item-row .qty { border: none; background: none; text-align: right; width: auto; font-weight: 600; }
+      .card { border: none; padding: 0; margin-bottom: 0.9rem; }
+      .card h2 { border-bottom: 1px solid #ccc; padding-bottom: 0.2rem; }
+      .wrap { max-width: none; }
+      .empty-cat { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Список покупок</h1>
+    <p class="sub-line print-only" id="print-header"></p>
+
+    <div class="card no-print">
+      <!-- Имени на странице нет намеренно: GitHub Pages отдаётся публично
+           всем, у кого есть адрес, а публиковать имя человека ради подписи
+           к списку покупок незачем. -->
+      <div class="meta-grid">
+        <div>
+          <label for="f-date">Дата</label>
+          <input type="date" id="f-date">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn-primary" id="btn-share">Поделиться</button>
+        <button class="btn-primary" id="btn-print">Скачать PDF</button>
+        <button class="btn-secondary" id="btn-clear">Очистить всё</button>
+      </div>
+    </div>
+
+    <div id="list"></div>
+  </div>
+
+  <script>
+    const CATEGORIES = [
+      { name: 'Молочка', items: ['Piim', 'Кефир Tere', 'Gefilus', 'Metsamarja', 'Koduaia', 'Oddly good', 'Skir'] },
+      { name: 'Напитки', items: ['Eila', 'Bio mandel', 'Bio coconut', 'Oatly', 'Jook'] },
+      { name: 'Фрукты и овощи', items: ['Бананы', 'Зелёные яблоки', 'Красные яблоки', 'Груши', 'Нектарины', 'Лимоны', 'Имбирь'] },
+      { name: 'Бакалея и специи', items: ['Рисовые галеты', 'Хумус', 'Сахар', 'Сахарозаменитель', 'Коричневый сахар', 'Перец', 'Соль', 'Мёд', 'Корица'] },
+      { name: 'Каши и мюсли', items: ['Обычная овсянка', 'Овсянка с ягодами', 'Кукурузные хлопья', 'Шоколадная гранола', 'Ореховая гранола'] },
+      { name: 'Семена', items: ['Тыквенные семечки', 'Льняные семечки'] },
+      { name: 'Соки и кофе', items: ['Яблочный сок', 'Апельсиновый сок', 'Мультисочный', 'Paulig Favorit', 'Paulig Special Dark'] },
+    ];
+
+    const STORAGE_KEY = 'waze-shopping-list';
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function loadSelection() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveSelection(sel) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(sel)); } catch (e) {}
+    }
+
+    let selection = loadSelection();
+
+    function keyFor(ci, ii) { return ci + '|' + ii; }
+
+    function render() {
+      const listEl = document.getElementById('list');
+      let html = '';
+      CATEGORIES.forEach((cat, ci) => {
+        html += '<div class="card"><h2>' + esc(cat.name) + '</h2>';
+        cat.items.forEach((item, ii) => {
+          const key = keyFor(ci, ii);
+          const st = selection[key] || { checked: false, qty: 1 };
+          html += '<div class="item-row' + (st.checked ? ' is-checked' : '') + '" data-key="' + key + '">'
+            + '<input type="checkbox" id="chk-' + key + '"' + (st.checked ? ' checked' : '') + '>'
+            + '<label class="item-name" for="chk-' + key + '">' + esc(item) + '</label>'
+            + '<input type="number" class="qty" min="1" step="1" value="' + esc(st.qty) + '"' + (st.checked ? '' : ' disabled') + '>'
+            + '</div>';
+        });
+        html += '</div>';
+      });
+      listEl.innerHTML = html;
+
+      listEl.querySelectorAll('.item-row').forEach(row => {
+        const key = row.dataset.key;
+        const chk = row.querySelector('input[type="checkbox"]');
+        const qty = row.querySelector('.qty');
+        chk.addEventListener('change', () => {
+          const st = selection[key] || { checked: false, qty: 1 };
+          st.checked = chk.checked;
+          selection[key] = st;
+          qty.disabled = !chk.checked;
+          row.classList.toggle('is-checked', chk.checked);
+          saveSelection(selection);
+        });
+        qty.addEventListener('input', () => {
+          const st = selection[key] || { checked: false, qty: 1 };
+          st.qty = qty.value || 1;
+          selection[key] = st;
+          saveSelection(selection);
+        });
+      });
+    }
+
+    function updatePrintHeader() {
+      const dateVal = document.getElementById('f-date').value;
+      const formatted = dateVal
+        ? new Date(dateVal + 'T00:00:00').toLocaleDateString('ru-RU')
+        : '';
+      document.getElementById('print-header').textContent =
+        'Дата: ' + formatted;
+    }
+
+    const dateInput = document.getElementById('f-date');
+    dateInput.value = new Date().toISOString().slice(0, 10);
+    dateInput.addEventListener('change', updatePrintHeader);
+    updatePrintHeader();
+
+    function buildShareText() {
+      const dateVal = dateInput.value;
+      const formatted = dateVal
+        ? new Date(dateVal + 'T00:00:00').toLocaleDateString('ru-RU')
+        : '';
+      let text = 'Список покупок · ' + formatted + '\n';
+      CATEGORIES.forEach((cat, ci) => {
+        const lines = [];
+        cat.items.forEach((item, ii) => {
+          const st = selection[keyFor(ci, ii)];
+          if (st && st.checked) lines.push('- ' + item + ' x' + (st.qty || 1));
+        });
+        if (lines.length) text += '\n' + cat.name + ':\n' + lines.join('\n') + '\n';
+      });
+      return text;
+    }
+
+    document.getElementById('btn-print').addEventListener('click', () => { updatePrintHeader(); window.print(); });
+    document.getElementById('btn-share').addEventListener('click', async () => {
+      const text = buildShareText();
+      if (navigator.share) {
+        try { await navigator.share({ text }); } catch (e) {}
+      } else if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(text);
+          alert('Список скопирован в буфер обмена — вставьте его в сообщение.');
+        } catch (e) { alert(text); }
+      } else {
+        alert(text);
+      }
+    });
+    document.getElementById('btn-clear').addEventListener('click', () => {
+      if (!confirm('Очистить весь список?')) return;
+      selection = {};
+      saveSelection(selection);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
